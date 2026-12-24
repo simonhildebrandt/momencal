@@ -1,0 +1,21 @@
+{
+  "name": "momencal",
+  "private": true,
+  "workspaces": ["worker", "frontend"],
+  "scripts": {
+    "dev": "npm run build:frontend && wrangler dev",
+    "dev:frontend": "npm -w @momencal/frontend run dev",
+    "build:frontend": "npm -w @momencal/frontend run build",
+    "build": "npm run build:frontend && npm -w @momencal/worker run build",
+    "typecheck": "npm -w @momencal/worker run typecheck && npm -w @momencal/frontend run typecheck",
+    "test": "npm -w @momencal/worker run test",
+    "db:generate": "npm -w @momencal/worker run db:generate",
+    "db:migrate": "wrangler d1 migrations apply momencal --local",
+    "db:migrate:remote": "wrangler d1 migrations apply momencal --remote",
+    "dev:token": "node worker/scripts/dev-token.mjs",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

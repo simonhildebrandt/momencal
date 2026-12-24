@@ -1,0 +1,39 @@
+# momencal
+
+Plan pilates classes together. momencal watches a studio's [Momence](https://momence.com) schedule,
+checks both your Google Calendars, and shows the classes you can both make in the week you're
+planning (8–14 days ahead, Monday to Sunday). You each vote 👍 / 🤷 / 👎; the classes you both like
+are pulled to the top with a link to book them on Momence.
+
+## Setup
+
+```sh
+npm install
+cp example.wrangler.toml wrangler.toml   # then set database_id (see below)
+cp .dev.vars.example .dev.vars           # set ALLOWED_EMAILS etc.
+npm run db:migrate
+npm run dev                              # http://localhost:8787
+npm run dev:token -- you@example.com     # open the printed link to sign in locally
+```
+
+Then in **Settings**, paste your Google Calendar's *Secret address in iCal format*.
+
+## Deploying (Cloudflare)
+
+1. `npx wrangler d1 create momencal` and put the id in `wrangler.toml`.
+2. `npm run db:migrate:remote`
+3. Secrets: `npx wrangler secret put LOGIN_WITH_LINK_SECRET`, `ALLOWED_EMAILS` (comma-separated),
+   and for push later `VAPID_PRIVATE_KEY` and `ADMIN_EMAIL`.
+4. Set `PUBLIC_ORIGIN` (and `VAPID_PUBLIC_KEY`) in `wrangler.toml`.
+5. `LWL_KEY=<your login-with.link key> VAPID_PUBLIC_KEY=<key> npm run deploy`
+
+## How it works
+
+- Every 3 hours the worker pulls ~6 weeks of classes from Momence's public schedule API and re-reads
+  each person's calendar feed. Only busy times are kept, plus a flag for events that look like a pilates
+  booking (title or location contains "pilates" by default; editable per person). These count toward each person's
+  2-a-week quota.
+- A class is an option when it isn't cancelled, it doesn't clash with anything in either calendar
+  (all-day and "free" events don't count), and there are enough spots for whoever isn't booked yet.
+  Something else within 15 minutes of a class only adds a "tight" warning: the studio is in our
+  building, so back-to-back is usually fine.

@@ -1,0 +1,4 @@
+LOGIN_WITH_LINK_SECRET=dev-secret-change-me
+ALLOWED_EMAILS=you@example.com,partner@example.com
+VAPID_PRIVATE_KEY=
+ADMIN_EMAIL=you@example.com
