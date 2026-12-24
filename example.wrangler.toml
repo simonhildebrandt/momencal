@@ -4,6 +4,9 @@ main = "worker/src/index.ts"
 compatibility_date = "2025-06-01"
 compatibility_flags = ["nodejs_compat"]
 
+# momencal.requisite.link is served by Vercel, which proxies /api/* here. See frontend/vercel.json.
+workers_dev = true
+
 # The frontend SPA is served by the same worker: one origin, no CORS.
 [assets]
 directory = "frontend/public"

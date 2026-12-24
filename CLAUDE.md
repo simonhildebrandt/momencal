@@ -22,8 +22,11 @@ classes both can make for the week being planned, so they can vote (👍 / 🤷 
 
 Same as the user's other recent apps (rage2, 1gb): Cloudflare Workers + D1 + Drizzle + Hono for the API,
 React + Chakra UI v2 + React Router + Axios for the SPA, esbuild for bundling, login-with.link for auth,
-VAPID web push. One difference from 1gb: the SPA is served by the same worker via Workers static assets
-(`[assets]` in wrangler.toml, `run_worker_first = ["/api/*"]`), so there's one origin and no CORS.
+VAPID web push. Production: the SPA is on Vercel at https://momencal.requisite.link (requisite.link DNS is
+at GoDaddy, so Workers custom domains can't be used), and `frontend/vercel.json` rewrites `/api/*` to the
+worker at https://momencal.simonhildebrandt.workers.dev, so the browser sees one origin and there's no CORS.
+The worker also serves the SPA itself via Workers static assets (`[assets]`, `run_worker_first = ["/api/*"]`),
+which is what local dev uses and is a working fallback at the workers.dev URL.
 
 ```
 worker/src/

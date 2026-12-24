@@ -18,14 +18,27 @@ npm run dev:token -- you@example.com     # open the printed link to sign in loca
 
 Then in **Settings**, paste your Google Calendar's *Secret address in iCal format*.
 
-## Deploying (Cloudflare)
+## Deploying
+
+The API runs on Cloudflare Workers; the SPA is hosted on Vercel at momencal.requisite.link, which proxies
+`/api/*` to the worker (see `frontend/vercel.json`).
+
+Worker (Cloudflare):
 
 1. `npx wrangler d1 create momencal` and put the id in `wrangler.toml`.
 2. `npm run db:migrate:remote`
-3. Secrets: `npx wrangler secret put LOGIN_WITH_LINK_SECRET`, `ALLOWED_EMAILS` (comma-separated),
-   and for push later `VAPID_PRIVATE_KEY` and `ADMIN_EMAIL`.
-4. Set `PUBLIC_ORIGIN` (and `VAPID_PUBLIC_KEY`) in `wrangler.toml`.
-5. `LWL_KEY=<your login-with.link key> VAPID_PUBLIC_KEY=<key> npm run deploy`
+3. Secrets: `npx wrangler secret put` for `LOGIN_WITH_LINK_SECRET`, `ALLOWED_EMAILS` (comma-separated),
+   `VAPID_PRIVATE_KEY` and `ADMIN_EMAIL`.
+4. Set `PUBLIC_ORIGIN` and `VAPID_PUBLIC_KEY` in `wrangler.toml`.
+5. `npm run deploy` (also uploads the SPA to the worker, so set `LWL_KEY` and `VAPID_PUBLIC_KEY` in the
+   environment if you want the workers.dev URL to be usable too).
+
+Frontend (Vercel):
+
+1. New project from the GitHub repo, root directory `frontend` (build settings come from `vercel.json`).
+2. Environment variables: `LWL_KEY` (production login-with.link key) and `VAPID_PUBLIC_KEY`.
+3. Add the domain `momencal.requisite.link` and create the CNAME Vercel asks for at GoDaddy.
+4. Register `https://momencal.requisite.link` with login-with.link.
 
 ## How it works
 
