@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import type { AppEnv } from '../types'
 import { getDb } from '../db/client'
 import { pushSubscriptions } from '../db/schema'
+import { sendToUser } from '../lib/push'
 
-// Subscriptions are stored now; the nudges that use them come in the next milestone.
 export const pushRoutes = new Hono<AppEnv>()
 
 pushRoutes.post('/subscribe', async (c) => {
@@ -25,4 +25,15 @@ pushRoutes.post('/subscribe', async (c) => {
     await db.insert(pushSubscriptions).values({ endpoint, p256dh, auth, user_id, created_at: new Date().toISOString() })
   }
   return c.json({ ok: true })
+})
+
+// A test notification to all of your own devices, from the settings page.
+pushRoutes.post('/test', async (c) => {
+  const delivered = await sendToUser(c.env, getDb(c.env), c.get('user').id, {
+    title: 'momencal',
+    body: 'Notifications are working on this device.',
+    url: '/settings',
+    tag: 'test',
+  })
+  return c.json({ delivered })
 })

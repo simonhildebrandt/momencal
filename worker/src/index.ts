@@ -5,6 +5,7 @@ import { meRoutes } from './routes/me'
 import { pushRoutes } from './routes/push'
 import { syncSchedule } from './cron/syncSchedule'
 import { syncCalendars } from './cron/syncCalendars'
+import { runNudges } from './cron/nudges'
 import { authMiddleware } from './middleware/auth'
 
 // The SPA in frontend/public is served by Workers static assets (see wrangler.toml);
@@ -25,6 +26,7 @@ export default {
     ctx.waitUntil((async () => {
       await syncSchedule(env).catch(err => console.error('schedule sync failed', err))
       await syncCalendars(env).catch(err => console.error('calendar sync failed', err))
+      await runNudges(env).catch(err => console.error('nudges failed', err))
     })())
   },
 }

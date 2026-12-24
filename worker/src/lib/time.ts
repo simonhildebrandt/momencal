@@ -65,3 +65,8 @@ export function targetWeekStart(now: Date, tz: string): string {
 export function weekBounds(monday: string, tz: string): { start: Date; end: Date } {
   return { start: zonedToUtc(monday, tz), end: zonedToUtc(addDays(monday, 7), tz) }
 }
+
+/** Hour of the day (0–23) in `tz`. */
+export function localHour(instant: Date, tz: string): number {
+  return Number(parts(instant.getTime(), tz).hour)
+}

@@ -65,3 +65,11 @@ export const syncStatus = sqliteTable('sync_status', {
   ok:          integer('ok', { mode: 'boolean' }).notNull(),
   detail:      text('detail'),
 })
+
+// One row per notification sent to a person, keyed by what it was about
+// ("plan:2027-01-04", "filling:12345"), so each nudge goes out at most once.
+export const notificationsSent = sqliteTable('notifications_sent', {
+  user_id:     integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  key:         text('key').notNull(),
+  sent_at:     text('sent_at').notNull(),
+}, t => [primaryKey({ columns: [t.user_id, t.key] })])

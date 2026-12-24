@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
-import { and, asc, eq, gte, lt, max, min } from 'drizzle-orm'
+import { and, eq, max, min } from 'drizzle-orm'
 import type { AppEnv } from '../types'
 import { getDb } from '../db/client'
-import { busyBlocks, sessions, syncStatus, users, votes } from '../db/schema'
-import { planWeek, type Vote } from '../lib/plan'
-import { allowedEmails } from '../middleware/auth'
+import { sessions, syncStatus, votes } from '../db/schema'
+import type { Vote } from '../lib/plan'
+import { loadPlan } from '../lib/planData'
+import { voteNudges } from '../cron/nudges'
 import { addDays, dayOfWeek, localDate, targetWeekStart, weekBounds } from '../lib/time'
 
 export const planRoutes = new Hono<AppEnv>()
@@ -22,37 +23,11 @@ planRoutes.get('/plan', async (c) => {
   const { start, end } = weekBounds(week, tz)
   const db = getDb(c.env)
 
-  const [weekSessions, people, published, status] = await Promise.all([
-    db.select().from(sessions)
-      .where(and(gte(sessions.starts_at, start.toISOString()), lt(sessions.starts_at, end.toISOString())))
-      .orderBy(asc(sessions.starts_at)),
-    db.select().from(users).orderBy(asc(users.id)),
+  const [{ plan, people, expectedPeople }, published, status] = await Promise.all([
+    loadPlan(c.env, db, start, end, now),
     db.select({ first: min(sessions.starts_at), last: max(sessions.starts_at) }).from(sessions),
     db.select().from(syncStatus),
   ])
-
-  const inWeek = and(gte(sessions.starts_at, start.toISOString()), lt(sessions.starts_at, end.toISOString()))
-  const [blocks, weekVotes] = await Promise.all([
-    // Blocks that could touch this week, with a day's margin for the "tight" check.
-    db.select().from(busyBlocks).where(and(
-      gte(busyBlocks.ends_at, new Date(start.getTime() - 86_400_000).toISOString()),
-      lt(busyBlocks.starts_at, new Date(end.getTime() + 86_400_000).toISOString()),
-    )),
-    db.select({ user_id: votes.user_id, session_id: votes.session_id, vote: votes.vote })
-      .from(votes).innerJoin(sessions, eq(sessions.id, votes.session_id)).where(inWeek),
-  ])
-
-  const expectedPeople = Math.max(allowedEmails(c.env.ALLOWED_EMAILS).size, people.length)
-  const plan = planWeek({
-    sessions: weekSessions,
-    people: people.map(p => ({ id: p.id, name: p.name })),
-    blocks,
-    votes: weekVotes,
-    weekStart: start,
-    weekEnd: end,
-    now,
-    expectedPeople,
-  })
 
   const firstPublished = published[0]?.first ? localDate(published[0].first, tz) : null
   const lastPublished = published[0]?.last ? localDate(published[0].last, tz) : null
@@ -101,6 +76,9 @@ planRoutes.put('/votes/:sessionId', async (c) => {
     const row = { user_id: user.id, session_id: sessionId, vote, updated_at: new Date().toISOString() }
     await db.insert(votes).values(row)
       .onConflictDoUpdate({ target: [votes.user_id, votes.session_id], set: { vote, updated_at: row.updated_at } })
+    // Tell the other person (partner voted / you both said yes) without holding up the response.
+    c.executionCtx.waitUntil(voteNudges(c.env, sessionId, user.id)
+      .catch(err => console.error('vote nudges failed', err)))
   }
   return c.json({ ok: true })
 })

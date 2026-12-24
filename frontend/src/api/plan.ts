@@ -13,3 +13,5 @@ export const saveSettings = (body: { name?: string; icalUrl?: string | null; boo
   api.put<Settings>('/api/me', body).then(r => r.data)
 
 export const syncNow = () => api.post('/api/sync').then(r => r.data)
+
+export const sendTestPush = () => api.post<{ delivered: number }>('/api/push/test').then(r => r.data)

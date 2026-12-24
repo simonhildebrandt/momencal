@@ -36,9 +36,8 @@ export async function syncUserCalendar(env: Env, db: Db, user: User): Promise<bo
     const ics = await res.text()
     if (!ics.includes('BEGIN:VCALENDAR')) throw new Error('That address did not return a calendar')
 
-    const started = Date.now()
     const events = busyEvents(ics, from, to)
-    console.log(`calendar ${user.id}: ${ics.length} bytes → ${events.length} events in ${Date.now() - started}ms`)
+    console.log(`calendar ${user.id}: ${ics.length} bytes → ${events.length} events`)
 
     const rows = events.map(e => ({
       user_id: user.id,

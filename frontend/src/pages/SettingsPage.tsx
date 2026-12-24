@@ -3,7 +3,7 @@ import {
   Alert, AlertDescription, AlertIcon, Box, Button, Flex, FormControl, FormHelperText, FormLabel, Heading,
   HStack, Input, ListItem, OrderedList, Spinner, Stack, Text, useToast,
 } from '@chakra-ui/react'
-import { getSettings, saveSettings, syncNow } from '../api/plan'
+import { getSettings, saveSettings, sendTestPush, syncNow } from '../api/plan'
 import { errorMessage } from '../api/client'
 import type { Settings } from '../api/types'
 import { ago } from '../format'
@@ -147,23 +147,52 @@ function CalendarCard({ settings, onSave }: { settings: Settings; onSave: SaveFn
 function NotificationsCard() {
   const { supported, subscribe } = usePush()
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [testing, setTesting] = useState(false)
   const toast = useToast()
+
+  // Already on for this device?
+  useEffect(() => {
+    if (!supported) return
+    navigator.serviceWorker.ready
+      .then(r => r.pushManager.getSubscription())
+      .then(sub => { if (sub && Notification.permission === 'granted') setState('done') })
+      .catch(() => {})
+  }, [supported])
+
   return (
     <Card title="Notifications">
       <Text fontSize="sm" color="gray.600" mb={3}>
-        Coming soon: a weekly nudge to plan, and alerts when classes you agreed on start filling up.
+        A Monday-morning nudge to plan, a note when your partner likes a class or you both say yes,
+        reminders to book agreed classes (sooner if they’re filling up), and a Thursday warning if the
+        coming week is short of bookings.
       </Text>
       {supported ? (
-        <Button size="sm" isLoading={state === 'busy'} isDisabled={state === 'done'}
-          onClick={async () => {
-            setState('busy')
-            try { await subscribe(); setState('done') } catch (err) {
-              setState('idle')
-              toast({ status: 'error', title: 'Couldn’t turn on notifications', description: errorMessage(err) })
-            }
-          }}>
-          {state === 'done' ? 'Notifications on' : 'Turn on notifications on this device'}
-        </Button>
+        <HStack spacing={2}>
+          <Button size="sm" isLoading={state === 'busy'} isDisabled={state === 'done'}
+            onClick={async () => {
+              setState('busy')
+              try { await subscribe(); setState('done') } catch (err) {
+                setState('idle')
+                toast({ status: 'error', title: 'Couldn’t turn on notifications', description: errorMessage(err) })
+              }
+            }}>
+            {state === 'done' ? 'Notifications on' : 'Turn on notifications on this device'}
+          </Button>
+          {state === 'done' && (
+            <Button size="sm" variant="ghost" isLoading={testing}
+              onClick={async () => {
+                setTesting(true)
+                try {
+                  const { delivered } = await sendTestPush()
+                  if (!delivered) toast({ status: 'warning', title: 'The test didn’t reach any of your devices' })
+                } catch (err) {
+                  toast({ status: 'error', title: 'Couldn’t send a test', description: errorMessage(err) })
+                } finally { setTesting(false) }
+              }}>
+              Send a test
+            </Button>
+          )}
+        </HStack>
       ) : (
         <Text fontSize="xs" color="gray.500">
           Not available here. On iPhone, add momencal to your Home Screen first; push also needs a VAPID key configured.
@@ -173,7 +202,7 @@ function NotificationsCard() {
   )
 }
 
-const JOB_LABELS: Record<string, string> = { schedule: 'Momence classes', calendars: 'Calendars' }
+const JOB_LABELS: Record<string, string> = { schedule: 'Momence classes', calendars: 'Calendars', nudges: 'Notifications' }
 
 function SyncCard({ settings, onSynced }: { settings: Settings; onSynced: (s: Settings) => void }) {
   const [busy, setBusy] = useState(false)

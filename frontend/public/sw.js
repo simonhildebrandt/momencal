@@ -6,6 +6,9 @@ async function handlePush(event) {
     await self.registration.showNotification(data.title ?? 'momencal', {
       body: data.body ?? '',
       icon: data.icon ?? '/icon-192.png',
+      // Same tag replaces the earlier notification (e.g. several votes in a row).
+      tag: data.tag,
+      renotify: !!data.tag,
       data: { url: data.url ?? '/' },
     })
   } catch (err) {
